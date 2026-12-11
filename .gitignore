@@ -1,22 +1,4 @@
-.DS_Store
-**/.DS_Store
-*.tsbuildinfo
-
-output/
-tmp/
-.DS_Store
-.env
-.env.*
 node_modules/
-
-.openai/
-build/
-
-**/build/
-**/.openai/
-
-apps/web/build/
-.openai/
-
-# Generated GitHub Pages output
-_site/
+dist/
+.DS_Store
+*.log
