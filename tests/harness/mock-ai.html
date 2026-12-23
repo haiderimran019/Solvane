@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fix login bug - Claude</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; margin: 0; background: #f6f5f0; color: #222; }
+    main { max-width: 720px; margin: 0 auto; padding: 24px 16px 160px; }
+    .msg { padding: 10px 14px; border-radius: 10px; margin: 10px 0; background: #fff; white-space: pre-wrap; }
+    .user { background: #e9e6dc; margin-left: 20%; }
+    .composer-wrap { position: fixed; left: 0; right: 0; bottom: 0; padding: 16px; background: #f6f5f0; }
+    .composer-row { max-width: 720px; margin: 0 auto; display: flex; gap: 8px; }
+    .composer { flex: 1; min-height: 44px; max-height: 160px; overflow: auto; background: #fff; border: 1px solid #ccc; border-radius: 12px; padding: 10px 12px; white-space: pre-wrap; }
+    .composer:empty::before { content: attr(data-placeholder); color: #999; }
+    .banner { background: #fbf0d9; color: #7a5300; padding: 8px 12px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <main id="chat"></main>
+  <div class="composer-wrap"><div class="composer-row">
+    <div id="composer" class="composer" contenteditable="true" data-placeholder="Reply…"></div>
+    <button id="send" type="button">Send</button>
+  </div></div>
+
+  <script>
+    // ?as=claude (default) or ?as=chatgpt — mimics that site's markup.
+    const as = new URLSearchParams(location.search).get('as') || 'claude'
+    const chat = document.getElementById('chat')
+    const composer = document.getElementById('composer')
+    if (as === 'chatgpt') { composer.id = 'prompt-textarea'; document.title = 'ChatGPT' }
+    else composer.classList.add('ProseMirror')
+
+    function addMessage (role, text) {
+      const el = document.createElement('div')
+      el.className = `msg ${role}`
+      if (as === 'chatgpt') el.setAttribute('data-message-author-role', role)
+      else el.setAttribute('data-testid', role === 'user' ? 'user-message' : 'assistant-message')
+      el.textContent = text
+      chat.append(el)
+      return el
+    }
+
+    // Behave like ProseMirror: handle paste ourselves and render one paragraph per line.
+    composer.addEventListener('paste', (e) => {
+      e.preventDefault()
+      const text = e.clipboardData.getData('text/plain')
+      composer.replaceChildren(...text.split('\n').map((line) => { const p = document.createElement('p'); p.style.margin = '0'; p.textContent = line || '​'; return p }))
+    })
+
+    document.getElementById('send').addEventListener('click', () => {
+      const text = composer.innerText.trim()
+      if (!text) return
+      addMessage('user', text)
+      composer.replaceChildren()
+      if (text.includes('[SOLVANE]')) {
+        setTimeout(() => {
+          const reply = addMessage('assistant', '')
+          reply.innerHTML = '<p>Here you go:</p><pre><code></code></pre>'
+          reply.querySelector('code').textContent = '[SOLVANE]\nProject: Store sync app\nGoal: Launch the Shopify sync app by Friday\nStatus: Login works; token refresh bug fixed\nNext step: Build the settings page\nDecisions:\n- Postgres, not Mongo\n- Deploy on Vercel\nConstraints:\n- No paid APIs\nAlready tried:\n- Polling every minute (rate limited)\n[/SOLVANE]'
+        }, 1200)
+      }
+    })
+
+    if (as === 'claude') {
+      addMessage('user', 'My Shopify sync app logs people out every hour. Here is my .env:\nSHOPIFY_API_SECRET=shpss_123456789abcdef')
+      addMessage('assistant', 'That pattern points to the token refresh. Your refresh call never stores the new token, so the old one expires after 60 minutes.')
+      addMessage('user', 'Fixed it, thanks! What should we build next?')
+      addMessage('assistant', 'Next, the settings page: store URL, sync frequency, and a "sync now" button.')
+      const limit = document.createElement('p'); limit.className = 'banner'; limit.textContent = 'You’ve reached your usage limit.'; chat.append(limit)
+    }
+  </script>
+  <script src="chrome-stub.js"></script>
+  <script src="../../extension/providers.js"></script>
+  <script>
+    // Pretend this page is the site named in ?as=.
+    const realByHost = SolvaneProviders.byHost
+    SolvaneProviders.byHost = (host) => realByHost(host) || SolvaneProviders.byId(as)
+  </script>
+  <script src="../../extension/core.js"></script>
+  <script src="../../extension/store.js"></script>
+  <script src="../../extension/content.js"></script>
+</body>
+</html>

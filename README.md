@@ -1,80 +1,91 @@
-# Solvane
+<p align="center"><img src="extension/icons/icon128.png" width="72" height="72" alt=""></p>
 
-**Start once. Continue anywhere.** Keep your project’s goal, decisions, constraints and next step in a reviewable **Continuity Capsule**, then carry it into your next AI conversation.
+<h1 align="center">Solvane</h1>
 
-**[Open Solvane →](https://haiderimran019.github.io/Solvane/)** · [Architecture](docs/01-system-architecture.md) · [Verification report](TEST_REPORT.md) · [MIT license](LICENSE)
+<p align="center"><strong>Hit a limit? Keep going in another AI.</strong><br>
+Carry your project from Claude, ChatGPT, Gemini or Perplexity to the next AI in two clicks.</p>
 
-The public app runs on **GitHub Pages**. It opens directly into a working workspace: no Solvane account, invitation, extension or API key is required. Work stays in the visitor’s browser.
+<p align="center">
+  <a href="https://haiderimran019.github.io/Solvane/">Website</a> ·
+  <a href="https://github.com/haiderimran019/Solvane/releases/latest">Download</a> ·
+  <a href="PRIVACY.md">Privacy</a>
+</p>
 
-## Try it in a minute
+---
 
-1. Open [Solvane](https://haiderimran019.github.io/Solvane/) and select **Try an example**, or **Save progress** to enter your own context.
-2. Select **Review changes**. Accept or reject each addition, replacement or removal.
-3. Save your selected changes as a new capsule version.
-4. In **Project memory**, review the handoff, copy your capsule, and open ChatGPT, Claude, Gemini or Perplexity. Paste it into the provider and press Send yourself.
-5. Use **Version history** to restore earlier context. Use **Your data** to export a JSON backup or import it in another browser.
+You're deep into a project with one AI and it hits its usage limit, or you want a second opinion from another model. Normally you'd open a new chat and explain everything again. Solvane does that part for you.
 
-For structured updates, select **Paste an update block** and copy the AI instruction into your conversation. Paste the returned `SOLVANE_UPDATE v1` block into Solvane. Parsing and review happen locally using the same checkpoint engine as the server app. Ordinary chat summarization is not enabled on GitHub Pages; enter a short summary manually instead.
+## How it works
 
-## What visitors can use
+1. **Click the Solvane button** in the corner of the AI site (or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>).
+2. **Pick the next AI**: ChatGPT, Claude, Gemini or Perplexity. Add a note if you want.
+3. **Press Send.** The next AI opens with your project already in its message box.
 
-- Multiple named projects, saved in browser local storage.
-- Editable goals, tasks, decisions, constraints, completed work, questions, artifacts and next steps.
-- Individual change review, with replacements and removals requiring explicit acceptance for structured updates.
-- Version history, restore and undo that preserve earlier versions.
-- Clipboard handoffs to four providers and `handoff.md` export for coding agents.
-- JSON workspace export/import and local data reset.
-- Common secret-format redaction before review and handoff.
-- Responsive layouts, keyboard navigation, visible focus states and clipboard fallback.
+Two ways to carry a project:
 
-The app adds no analytics, tracking cookies, external fonts or third-party scripts. GitHub may receive ordinary hosting request data. Local storage is specific to this browser profile; anyone using that profile can read it. Export backups regularly. Redaction recognizes common patterns, so always review your text before sharing it.
+- **Carry the conversation.** Solvane takes the end of your chat and asks the next AI to catch up. This works even after you've hit the limit, because the old AI doesn't need to reply.
+- **Save a summary.** For long projects, Solvane asks the current AI for a short summary (goal, where you are, next step, decisions, things already tried). You check it and save it; every earlier version is kept, so you can restore one.
 
-## Public workspace and server architecture
+## Private by design
 
-| | Public GitHub Pages app | Server app and extension |
+- **Reads only when you ask.** The chat is read only when you open the Solvane panel.
+- **Never presses Send.** Solvane places text in the message box; sending is up to you.
+- **Stays in your browser.** No account, no server, no analytics, no network requests of its own. Projects are kept in this browser's extension storage. Export a backup anytime.
+- **Removes common secrets.** Things that look like API keys, tokens and passwords become `[REDACTED]` before anything is carried.
+
+Solvane carries what's visible in your chat. It can't move hidden reasoning, get around usage limits, or make two AIs answer the same way.
+
+## Install
+
+Until the Chrome Web Store listing is live:
+
+1. Download `solvane-x.y.z.zip` from the [latest release](https://github.com/haiderimran019/Solvane/releases/latest) and unzip it.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and select the unzipped folder.
+
+Works in Chrome, Edge, Brave, Arc and other Chromium browsers (version 116 or newer). Not available on phones, because mobile browsers and the AI apps don't run extensions.
+
+## Supported sites
+
+| AI | Read the chat | Fill the message box |
 | --- | --- | --- |
-| Location | Root `index.html`, `pages/` | `apps/web`, `apps/extension` |
-| Data | Browser local storage, JSON backups | Authenticated account-scoped Cloudflare D1 |
-| Capture | Manual context, structured update blocks | Chat/file extraction and extension capture |
-| Handoff | Review, copy, open provider, paste | Browser Bridge and extension insertion |
-| AI APIs | No API keys or API calls | Server-only BYOK, routing and guarded failover |
-| Hosting | GitHub Pages | Requires Worker APIs, D1, identity and secrets |
+| ChatGPT (`chatgpt.com`) | ✓ | ✓ |
+| Claude (`claude.ai`) | ✓ | ✓ |
+| Gemini (`gemini.google.com`) | ✓ | ✓ |
+| Perplexity (`perplexity.ai`) | ✓ | ✓ |
 
-GitHub Pages serves static files; it cannot run the Worker APIs or database. The public app is a usable browser-based workflow with an explicit storage boundary. The existing server app and extension remain in the repository; they are not part of the Pages deployment. Cloud sync, AI extraction, API Automation and automatic extension insertion are not offered by the public workspace.
+AI sites change their layout from time to time. If Solvane can't find the message box, your project goes to the clipboard instead, ready to paste. Fixes usually take a one-line change in [`extension/providers.js`](extension/providers.js).
 
-## Run the public app locally
+## Development
 
-Requires Node.js 22.13 or newer and Python 3 for the preview server. The Pages build has no package dependencies.
+No build step and no dependencies. You need Node 20 or newer for the tests.
 
 ```sh
-npm test
-npm run build
-python3 -m http.server 4173 --directory _site
+npm test          # core logic tests
+npm run zip       # packs extension/ into dist/solvane-<version>.zip
+npm run icons     # redraws the icons (Python 3)
 ```
 
-Open `http://localhost:4173`. The build generates `_site`, including browser JavaScript from the shared TypeScript checkpoint engine. Publish `_site`, rather than the repository root. All app assets use relative paths so the `/Solvane/` project URL works.
+To try your changes, load the `extension/` folder with **Load unpacked**, then reload it from `chrome://extensions` after each edit.
 
-## GitHub Pages deployment
-
-[The Pages workflow](.github/workflows/pages.yml) runs the shared engine and workspace tests, builds the static app, and deploys `_site` on changes to the public app on `main`. Repository **Settings → Pages → Source** must be **GitHub Actions**. No hosting keys or provider credentials are needed.
-
-The separate acceptance workflow continues to check the server app. Historical server validation and current Pages verification are recorded separately in [TEST_REPORT.md](TEST_REPORT.md).
-
-## Repository map
-
-| Path | Purpose |
+| Path | What's in it |
 | --- | --- |
-| `index.html`, `pages/` | Public workspace interface, local persistence and focused tests |
-| `scripts/build-pages.mjs` | Dependency-free static build reusing the shared engine |
-| `.github/workflows/pages.yml` | GitHub Pages tests, build and deployment |
-| `apps/web` | Vinext/React server app, Worker APIs, D1 schema and shared capsule engine |
-| `apps/extension` | Chromium Browser Bridge extension source |
-| `docs` | Product, architecture, state, API, security and test documentation |
+| `extension/core.js` | Summary parsing, secret removal, handoff text, project versions. Pure functions, fully tested. |
+| `extension/providers.js` | Where each AI site keeps its message box and messages. |
+| `extension/content.js` | The button and panel on AI sites, reading the chat, filling the message box. |
+| `extension/popup.*` | The toolbar popup: projects, history, settings, backup. |
+| `extension/store.js` | Storage on this device. |
+| `site/` | The website, deployed to GitHub Pages. |
+| `tests/` | Tests for the core logic. |
 
-## Engineering notes
+### Releasing
 
-The public app uses browser-native JavaScript modules and CSS, with self-hosted Poppins fonts under the [SIL Open Font License](pages/fonts/OFL.txt). Its black, coral, cream and warm-sand interface follows the supplied design reference. The existing platform uses **TypeScript, React 19, Vinext, Cloudflare Workers, D1 (SQLite), Drizzle ORM, Tailwind CSS, Manifest V3, Node tests and Playwright**. The Pages build reuses the existing parser, redactor, diff/merge rules and capsule formatter rather than maintaining a second engine.
+1. Bump `version` in `extension/manifest.json` (and `package.json`).
+2. Push a matching tag, for example `git tag v2.0.1 && git push --tags`.
+3. The Release workflow runs the tests and publishes the zip on GitHub.
 
-Solvane carries explicit, user-reviewed project state. It does not transfer hidden reasoning, provider sessions or subscriptions, bypass usage limits, or guarantee identical results across models. Provider accounts and availability are separate from Solvane.
+See [CONTRIBUTING.md](CONTRIBUTING.md) to help out.
 
-For the server architecture, see [system architecture](docs/01-system-architecture.md), [provider adapters](docs/04-provider-adapters.md), [security and privacy](docs/05-security-privacy.md), and the [server pilot acceptance guide](docs/15-pilot-acceptance.md).
+## License
+
+[MIT](LICENSE)

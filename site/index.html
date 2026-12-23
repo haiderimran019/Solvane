@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solvane: keep going in another AI</title>
+  <meta name="description" content="Hit a limit in Claude or ChatGPT? Solvane carries your project to another AI in two clicks. Free, open source, no account, nothing stored online.">
+  <meta property="og:title" content="Solvane: keep going in another AI">
+  <meta property="og:description" content="Carry your project from Claude, ChatGPT, Gemini or Perplexity to the next AI in two clicks.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#2f6f5e">
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav wrap">
+    <a class="brand" href="./"><img src="icon.png" alt="" width="28" height="28"> Solvane</a>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/haiderimran019/Solvane">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <p class="eyebrow">Free browser extension · open source</p>
+        <h1>Hit a limit?<br>Keep going in another AI.</h1>
+        <p class="lede">Solvane carries your project from Claude, ChatGPT, Gemini or Perplexity to the next AI in two clicks, so you never re-explain it from scratch.</p>
+        <div class="cta">
+          <a class="button primary" href="#install">Install for Chrome</a>
+          <a class="button" href="https://github.com/haiderimran019/Solvane">View the code</a>
+        </div>
+        <p class="small">Works in Chrome, Edge, Brave and Arc. No account, no API key.</p>
+      </div>
+
+      <figure class="demo" aria-label="The Solvane panel on an AI chat site">
+        <div class="browser">
+          <div class="browser-bar"><span></span><span></span><span></span><em>claude.ai</em></div>
+          <div class="browser-body">
+            <p class="bubble user">So the login bug was the token refresh. What next?</p>
+            <p class="bubble">Next we wire up the settings page and add tests for…</p>
+            <p class="bubble limit">You’ve reached your usage limit.</p>
+            <div class="panel">
+              <div class="panel-head"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h12M13 6l6 6-6 6"/></svg></span><strong>Continue in another AI</strong><span class="x" aria-hidden="true">×</span></div>
+              <div class="panel-body">
+                <label>Project<span class="select">Store sync app</span></label>
+                <dl>
+                  <dt>Goal</dt><dd>Launch the Shopify sync app by Friday</dd>
+                  <dt>Where we are</dt><dd>Login works; token refresh fixed</dd>
+                  <dt>Next step</dt><dd>Build the settings page</dd>
+                </dl>
+                <div class="panel-actions"><span class="go">Continue in ChatGPT</span><span class="pick">▾</span></div>
+              </div>
+            </div>
+            <span class="fab" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h12M13 6l6 6-6 6"/></svg></span>
+          </div>
+        </div>
+      </figure>
+    </section>
+
+    <section id="how" class="wrap section">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li><span>1</span><h3>Click the button</h3><p>A small round button sits in the corner of each AI site. Click it, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>.</p></li>
+        <li><span>2</span><h3>Pick the next AI</h3><p>Choose ChatGPT, Claude, Gemini or Perplexity and add a note if you like.</p></li>
+        <li><span>3</span><h3>Press Send</h3><p>The next AI opens with your project already in its message box. You review it and press Send.</p></li>
+      </ol>
+
+      <div class="modes">
+        <article>
+          <h3>Carry the conversation</h3>
+          <p>Solvane takes the end of your chat and asks the next AI to catch up. It works even after you’ve hit the limit, because the old AI doesn’t need to reply.</p>
+        </article>
+        <article>
+          <h3>Save a summary</h3>
+          <p>For long projects, ask the current AI for a short summary first: goal, progress, next step, decisions. You check it, and Solvane keeps it with every earlier version.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="privacy" class="wrap section">
+      <h2>Private by design</h2>
+      <ul class="checks">
+        <li><strong>Reads only when you ask.</strong> Solvane looks at the chat only when you open its panel.</li>
+        <li><strong>Never presses Send.</strong> Text is placed in the message box. Sending is always your choice.</li>
+        <li><strong>Stays in your browser.</strong> No account, no server, no analytics. Projects are saved on this device; export a backup anytime.</li>
+        <li><strong>Removes common secrets.</strong> API keys, tokens and passwords that look like secrets are replaced with [REDACTED] before anything is carried.</li>
+      </ul>
+      <p class="small">Solvane carries what’s visible in your chat. It can’t move hidden reasoning, bypass usage limits, or make two AIs answer the same way.</p>
+    </section>
+
+    <section id="install" class="wrap section">
+      <h2>Install</h2>
+      <ol class="install">
+        <li>Download <code>solvane-x.y.z.zip</code> from the <a href="https://github.com/haiderimran019/Solvane/releases/latest">latest release</a> and unzip it.</li>
+        <li>Open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong> (top right).</li>
+        <li>Click <strong>Load unpacked</strong> and choose the unzipped folder.</li>
+        <li>Open an AI chat. The Solvane button appears in the bottom-right corner.</li>
+      </ol>
+    </section>
+
+    <section class="wrap section faq">
+      <h2>Questions</h2>
+      <details><summary>Does it work on my phone?</summary><p>Not yet. Phone browsers and the AI apps don’t run extensions. Solvane is for desktop browsers.</p></details>
+      <details><summary>What if an AI site changes its layout?</summary><p>If Solvane can’t find the message box, your project goes to the clipboard instead, ready to paste. Site details live in one small file, so fixes are quick.</p></details>
+      <details><summary>Does it cost anything?</summary><p>No. It’s free and MIT licensed. You use the AI accounts you already have.</p></details>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <span>Solvane · MIT license</span>
+    <a href="https://github.com/haiderimran019/Solvane">Source on GitHub</a>
+  </footer>
+</body>
+</html>

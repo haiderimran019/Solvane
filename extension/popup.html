@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solvane</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="top">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h12M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <h1>Solvane</h1>
+    <span class="count" id="count"></span>
+  </header>
+
+  <main id="list" aria-live="polite"></main>
+
+  <details class="settings">
+    <summary>Settings and backup</summary>
+    <label class="check"><input type="checkbox" id="show-button"> Show the Solvane button on AI sites</label>
+    <label class="field">
+      <span>How much of a chat to carry</span>
+      <select id="budget">
+        <option value="6000">Short (about 1,500 words)</option>
+        <option value="12000">Standard (about 3,000 words)</option>
+        <option value="24000">Long (about 6,000 words)</option>
+      </select>
+    </label>
+    <div class="row">
+      <button type="button" class="secondary" id="export">Export backup</button>
+      <button type="button" class="secondary" id="import">Import backup</button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+    </div>
+    <p class="fine">Shortcut: Alt+Shift+S on any supported AI site. Everything stays in this browser.</p>
+  </details>
+
+  <p class="status" id="status" role="status"></p>
+
+  <script src="providers.js"></script>
+  <script src="core.js"></script>
+  <script src="store.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

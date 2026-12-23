@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Solvane",
+  "short_name": "Solvane",
+  "version": "2.0.0",
+  "description": "Hit a limit? Carry your project from Claude, ChatGPT, Gemini or Perplexity to another AI in two clicks.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "Solvane",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "commands": {
+    "toggle-panel": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "Open or close the Solvane panel"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://www.perplexity.ai/*",
+        "https://perplexity.ai/*"
+      ],
+      "js": ["providers.js", "core.js", "store.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

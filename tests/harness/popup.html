@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Popup harness</title>
+<body style="margin:0">
+<script>
+  // Loads the real extension popup with the chrome.* stub in front of it.
+  fetch('../../extension/popup.html', { cache: 'reload' }).then((r) => r.text()).then((html) => {
+    const fixed = html
+      .replace('href="popup.css"', 'href="../../extension/popup.css"')
+      .replace('<script src="providers.js">', '<script src="chrome-stub.js"><\/script><script src="../../extension/providers.js">')
+      .replace(/src="(core|store|popup)\.js"/g, 'src="../../extension/$1.js"')
+    document.open(); document.write(fixed); document.close()
+  })
+</script>
