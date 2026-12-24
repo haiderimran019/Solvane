@@ -126,8 +126,33 @@
     /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
     /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g
   ]
-  const ENV_LINE = /^(\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)[A-Za-z0-9_]*\s*[=:]\s*)(["']?)(?!\[REDACTED\])\S.*$/gim
-  const URL_PASSWORD = /\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)[^\s@/]+@/gi
+  // NAME=value or NAME: value on a line of its own, also as a bullet, in JSON or in code.
+  const SETTING_LINE = /^([ \t]*(?:[-*]\s+)?(?:(?:export|const|let|var)\s+)*["'`]?)([A-Za-z_][A-Za-z0-9_-]*)(["'`]?\s*([=:])\s*)(["'`]?)(?!["'`]?\[REDACTED\])(\S.*)$/gm
+  // NAME=value in the middle of a sentence or a command.
+  const SETTING_INLINE = /(^|[\s"'`(,;{?&])([A-Za-z_][A-Za-z0-9_-]*)=(?!["']?\[REDACTED\])("[^"\n]*"|'[^'\n]*'|[^\s"'`,;&]+)/gm
+  // "the password is hunter2", "my api key: abc123def456"
+  const SPOKEN = /\b(password|passwd|pwd|secret|token|api[ _-]?key)(\s*[:=]\s*|\s+is\s+)(["'`]?)(?!["'`]?\[REDACTED\])([^\s"'`,;]+)/gi
+  const URL_PASSWORD = /\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)(?!\[REDACTED\]@)[^\s@/]+@/gi
+
+  const PLAIN_NAME = /^(?:password|passwd|pwd|secret|token|api[_-]?key)$/i
+  const HARMLESS_NAME = /tokens$|^(?:primary|foreign|sort|partition|unique|composite)_key/i
+  // Code that fetches a secret doesn't contain it: process.env.KEY, ${KEY}, getToken().
+  const REFERENCE = /^["'`]?(?:process\.env|import\.meta\.env|os\.environ|os\.getenv|\$\{|\$[A-Z_]+\b|\{|<)|^[\w.]+\(/
+
+  // DB_PASSWORD, accessToken and STRIPE_KEY hold secrets. "Hotkey" and "max_tokens" don't.
+  function isSecretName (name) {
+    if (HARMLESS_NAME.test(name)) return false
+    return /.(?:secret|token|password|passwd)/i.test(name) ||
+      /^secret_?key/i.test(name) ||
+      (name.includes('_') && /(?:^|_)key(?:_|$)/i.test(name)) ||
+      /(?:api|access|private|auth|client|encryption|signing)-?key/i.test(name)
+  }
+
+  // "token: abc123def" is a secret, "Token: refresh bug fixed" is a sentence.
+  function isPlainSecret (name, value) {
+    if (!PLAIN_NAME.test(name) || /\s/.test(value)) return false
+    return /^p/i.test(name) || /\d/.test(value) || value.length >= 12
+  }
 
   function redact (text) {
     if (typeof text !== 'string' || !text) return { text: text || '', count: 0 }
@@ -136,10 +161,31 @@
     TOKEN_PATTERNS.forEach((pattern) => {
       out = out.replace(pattern, () => { count += 1; return '[REDACTED]' })
     })
-    out = out.replace(ENV_LINE, (_, prefix, quote) => { count += 1; return `${prefix}${quote}[REDACTED]${quote}` })
+    out = out.replace(SETTING_LINE, (line, before, name, middle, sign, quote, rest) => {
+      const value = rest.replace(/["'`]?[,;]?\s*$/, '')
+      const caps = sign === '=' && /^[A-Z0-9_]+KEY$/.test(name)
+      const isCode = /(?:const|let|var)\s+$/.test(before)
+      if (REFERENCE.test(rest) || (isCode && !quote) || !(caps || isSecretName(name) || isPlainSecret(name, value))) return line
+      count += 1
+      return `${before}${name}${middle}${quote}[REDACTED]${quote}`
+    })
+    out = out.replace(SETTING_INLINE, (match, before, name, value) => {
+      if (REFERENCE.test(value) || !(isSecretName(name) || (PLAIN_NAME.test(name) && /\d/.test(value)))) return match
+      count += 1
+      const quote = /^["']/.test(value) ? value[0] : ''
+      return `${before}${name}=${quote}[REDACTED]${quote}`
+    })
+    out = out.replace(SPOKEN, (match, name, middle, quote, value) => {
+      const long = /^p/i.test(name) ? 6 : 12
+      if (REFERENCE.test(value) || !/\d/.test(value) || value.length < long) return match
+      count += 1
+      return `${name}${middle}${quote}[REDACTED]`
+    })
     out = out.replace(URL_PASSWORD, (_, prefix) => { count += 1; return `${prefix}[REDACTED]@` })
     return { text: out, count }
   }
+
+  const countRedactions = (text) => (text.match(/\[REDACTED\]/g) || []).length
 
   // ---------- Handoff text ----------
 
@@ -186,14 +232,16 @@
     return lines.join('\n')
   }
 
-  // Builds the text inserted into the next AI. With a saved summary it leads with that;
-  // otherwise it carries the end of the conversation and lets the next AI catch up.
   // The summary request and the AI's [SOLVANE] reply are bookkeeping, not conversation.
   const isSolvaneMessage = (m) => typeof m.text === 'string' && m.text.includes(MARK_START)
 
+  // Builds the text inserted into the next AI. With a saved summary it leads with that;
+  // otherwise it carries the end of the conversation and lets the next AI catch up.
   function buildHandoff ({ sourceName = 'another AI', project = null, messages: all = [], note = '', budget = 12000, includeRecent = true } = {}) {
     const parts = []
-    const messages = all.filter((m) => !isSolvaneMessage(m))
+    // Secrets go first. Later the text is trimmed and each message gets a "Me:" in
+    // front, and either one could leave a secret the patterns no longer recognise.
+    const messages = all.filter((m) => m && m.text && !isSolvaneMessage(m)).map((m) => ({ ...m, text: redact(m.text).text }))
     const summary = project && hasContent(project.summary) ? project.summary : null
     if (summary) {
       parts.push(`I'm continuing a project from ${sourceName}. Here's where it stands. Read it, reply with the next step in a sentence or two, and then we'll carry on.`)
@@ -225,14 +273,17 @@
     return { id: newId(), name: (name || '').trim() || DEFAULT_NAME, summary: null, history: [], createdAt: now, updatedAt: now }
   }
 
+  // updatedAt also moves on a rename or a handoff. Projects saved before 2.1 only have that.
+  const summarySavedAt = (project) => project.summaryAt || project.updatedAt
+
   // Saves a new summary and keeps the previous one in history so it can be restored.
   function applySummary (project, summary, now = Date.now()) {
     const next = normalizeSummary(summary)
     const history = project.summary
-      ? [{ summary: project.summary, savedAt: project.updatedAt }, ...(project.history || [])].slice(0, HISTORY_LIMIT)
+      ? [{ summary: project.summary, savedAt: summarySavedAt(project) }, ...(project.history || [])].slice(0, HISTORY_LIMIT)
       : (project.history || [])
     const name = project.name === DEFAULT_NAME && next.project ? next.project : project.name
-    return { ...project, name, summary: next, history, updatedAt: now }
+    return { ...project, name, summary: next, summaryAt: now, history, updatedAt: now }
   }
 
   function restoreVersion (project, index, now = Date.now()) {
@@ -276,6 +327,7 @@
         id: raw.id,
         name: typeof raw.name === 'string' && raw.name.trim() ? clip(raw.name.trim(), 80) : DEFAULT_NAME,
         summary: raw.summary ? normalizeSummary(raw.summary) : null,
+        summaryAt: Number(raw.summaryAt) || Number(raw.updatedAt) || 0,
         history: Array.isArray(raw.history)
           ? raw.history.filter((h) => h && h.summary).slice(0, HISTORY_LIMIT).map((h) => ({ summary: normalizeSummary(h.summary), savedAt: Number(h.savedAt) || 0 }))
           : [],
@@ -300,10 +352,10 @@
   const DEFAULT_SETTINGS = { budget: 12000, includeRecent: true, showButton: true, lastTarget: '' }
 
   const api = {
-    MARK_START, MARK_END, DEFAULT_NAME, DEFAULT_SETTINGS, LIST_FIELDS, TEXT_FIELDS,
+    MARK_START, DEFAULT_NAME, DEFAULT_SETTINGS, LIST_FIELDS,
     emptySummary, normalizeSummary, hasContent, buildSummaryRequest, parseSummary,
-    redact, trimTranscript, formatTranscript, formatSummary, buildHandoff,
-    createProject, applySummary, restoreVersion, renameProject, cleanTitle,
+    redact, countRedactions, trimTranscript, buildHandoff,
+    createProject, applySummary, summarySavedAt, restoreVersion, renameProject, cleanTitle,
     exportData, importData, timeAgo
   }
   root.SolvaneCore = api
