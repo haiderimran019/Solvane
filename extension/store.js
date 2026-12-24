@@ -56,13 +56,19 @@
     await area().set({ pending: { ...pending, createdAt: Date.now() } })
   }
 
-  // Returns the waiting handoff for this AI site, once. Old handoffs are ignored.
-  async function takePending (providerId) {
+  // The handoff waiting for this AI site, if any. It stays until clearPending, so a
+  // sign-in page or a reload on the way doesn't lose it. One that is too old is removed.
+  async function getPending (providerId) {
     const { pending } = await area().get('pending')
-    if (!pending || pending.target !== providerId) return null
-    await area().remove('pending')
-    return Date.now() - pending.createdAt <= PENDING_MAX_AGE ? pending : null
+    if (!pending) return null
+    if (Date.now() - pending.createdAt > PENDING_MAX_AGE) {
+      await clearPending()
+      return null
+    }
+    return pending.target === providerId ? pending : null
   }
 
-  root.SolvaneStore = { load, saveProjects, upsertProject, deleteProject, saveSettings, linkChat, setPending, takePending }
+  const clearPending = () => area().remove('pending')
+
+  root.SolvaneStore = { load, saveProjects, upsertProject, deleteProject, saveSettings, linkChat, setPending, getPending, clearPending }
 })(typeof globalThis !== 'undefined' ? globalThis : this)

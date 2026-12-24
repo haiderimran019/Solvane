@@ -18,7 +18,7 @@ On your device only, in the browser's extension storage:
 - your projects (name, saved summaries and their earlier versions)
 - which chat page belongs to which project
 - your settings
-- one pending handoff, for up to 10 minutes, while the next AI site opens
+- one pending handoff, until the next AI site picks it up. After 10 minutes it is no longer used, and it is deleted the next time you open an AI site or the popup
 
 You can delete any project from the toolbar popup, export everything as a JSON file, or remove it all by uninstalling the extension.
 
