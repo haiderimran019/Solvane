@@ -14,6 +14,7 @@ AI sites update their markup often. When Solvane stops finding the message box o
 ## Other changes
 
 - Logic that doesn't touch the page (parsing, formatting, versions, backups) belongs in `extension/core.js`, with a test in `tests/core.test.js`.
+- To see the panel without an AI account, run `python3 -m http.server 8000` in this folder and open `http://localhost:8000/tests/harness/mock-ai.html`. It is a stand-in chat page that runs the real extension files. Add `?as=chatgpt` for the other end of a handoff, or open `popup.html` for the toolbar popup.
 - Run `npm test` before opening a pull request.
 - Keep the promises in [PRIVACY.md](PRIVACY.md): read only when asked, never press Send, no network requests, nothing stored off the device. A change that breaks one of these needs a discussion first.
 - Write interface text in plain words. "Save summary", not "Commit capsule".

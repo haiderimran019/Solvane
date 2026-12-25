@@ -88,6 +88,67 @@ test('redacts common secrets but keeps normal text', () => {
   assert.ok(count >= 5)
 })
 
+test('redacts passwords and keys wherever they are written', () => {
+  const secrets = [
+    ['password: hunter2', 'hunter2'],
+    ['PASSWORD=hunter2', 'hunter2'],
+    ['- DB_PASSWORD=hunter2', 'hunter2'],
+    ['run it with DB_PASSWORD=pa$$word and check', 'pa$$word'],
+    ['PGPASSWORD="two words" psql', 'two words'],
+    ['"db_password": "hunter2",', 'hunter2'],
+    ['apiKey: "abc12345"', 'abc12345'],
+    ['OPENAIKEY=abc', 'abc'],
+    ['const API_KEY = "abcdef"', 'abcdef'],
+    ['x-api-key: 0a1b2c3d', '0a1b2c3d'],
+    ['https://example.com/hook?token=a1b2c3', 'a1b2c3'],
+    ['the wifi password is hunter2024', 'hunter2024']
+  ]
+  secrets.forEach(([line, secret]) => {
+    const { text, count } = core.redact(line)
+    assert.ok(!text.includes(secret), line)
+    assert.ok(text.includes('[REDACTED]'), line)
+    assert.equal(count, 1, line)
+  })
+})
+
+test('leaves ordinary words and code alone', () => {
+  const lines = [
+    'Hotkey: Alt+Shift+S',
+    'Turkey: five day trip',
+    'monkey = 3',
+    'Tokens: use short-lived ones',
+    'Token: refresh bug fixed',
+    'max_tokens: 4096',
+    'primary_key: id',
+    'const key = await getKey()',
+    'authToken=getToken()',
+    'const userToken = await getToken()',
+    'apiKey: process.env.API_KEY',
+    'DB_PASSWORD=${DB_PASSWORD}',
+    'The password is hashed before it is stored.'
+  ]
+  lines.forEach((line) => assert.equal(core.redact(line).text, line))
+})
+
+test('redacting twice changes nothing', () => {
+  const once = core.redact('DB_PASSWORD="x1"\npostgres://a:b@c\npassword: hunter2\nrun API_KEY=9 now').text
+  assert.deepEqual(core.redact(once), { text: once, count: 0 })
+  assert.equal(core.countRedactions(once), 4)
+})
+
+test('a handoff hides a secret on the first line of a message', () => {
+  const text = core.buildHandoff({ messages: [{ role: 'user', text: 'DB_PASSWORD=hunter2 again' }] })
+  assert.ok(!text.includes('hunter2'))
+})
+
+test('trimming cannot cut a key in half and let the rest through', () => {
+  const key = 'sk-proj-abcdefghijklmnopqrstuvwxyz0123456789'
+  for (let budget = 5; budget < 60; budget += 1) {
+    const text = core.buildHandoff({ messages: [{ role: 'user', text: `here it is ${key}` }], budget })
+    assert.ok(!text.includes('56789'), `budget ${budget}`)
+  }
+})
+
 test('trims a transcript to the newest messages within budget', () => {
   const messages = [
     { role: 'user', text: 'a'.repeat(50) },
@@ -145,6 +206,17 @@ test('keeps history when a summary is replaced, and can restore it', () => {
   p = core.restoreVersion(p, 0, 4)
   assert.equal(p.summary.goal, 'v1 goal')
   assert.equal(p.history[0].summary.goal, 'v2 goal')
+})
+
+test('remembers when a summary was saved, whatever happens to the project later', () => {
+  let p = core.applySummary(core.createProject('A', 1), { goal: 'first' }, 1000)
+  p = core.renameProject(p, 'B', 5000)
+  assert.equal(core.summarySavedAt(p), 1000)
+  const [copy] = core.importData(JSON.parse(JSON.stringify(core.exportData([p], {}))), []).projects
+  assert.equal(core.summarySavedAt(copy), 1000)
+  p = core.applySummary(p, { goal: 'second' }, 6000)
+  assert.equal(p.history[0].savedAt, 1000)
+  assert.equal(core.summarySavedAt({ updatedAt: 7 }), 7)
 })
 
 test('imports a backup, newer copies win, and rejects other files', () => {

@@ -170,6 +170,8 @@
     draft: null,
     error: '',
     busy: false,
+    previewOpen: false,
+    received: null, // the handoff placed in this tab, so its chat joins the same project
     pollTimer: null
   }
 
@@ -189,7 +191,7 @@
     state.view = 'main'
     state.error = ''
     state.messages = readMessages()
-    const linked = state.links[chatKey()]
+    const linked = state.links[chatKey()] || (await joinReceivedProject())
     state.projectId = state.projects.some((p) => p.id === linked) ? linked : NEW_PROJECT
     const last = state.settings.lastTarget
     state.target = others.some((p) => p.id === last) ? last : others[0].id
@@ -210,6 +212,18 @@
 
   const toggle = () => (state.open ? close() : open())
 
+  // A chat started from a handoff belongs to the project that was carried. Its address
+  // only exists once the message is sent, so this is settled when the panel opens.
+  async function joinReceivedProject () {
+    if (!state.received || !chatKey()) return ''
+    // Letters and digits only: sites restyle bullets and line breaks.
+    const bare = (text) => text.replace(/[^\p{L}\p{N}]/gu, '')
+    const opening = bare(state.received.text).slice(0, 400)
+    if (!state.messages.some((m) => m.role === 'user' && bare(m.text).includes(opening))) return ''
+    await S.linkChat(chatKey(), state.received.projectId)
+    return state.received.projectId
+  }
+
   // Creates the project on first use, named after the chat title.
   async function ensureProject () {
     let project = currentProject()
@@ -224,17 +238,18 @@
 
   // ---------- Actions ----------
 
+  const handoffText = () => C.buildHandoff({
+    sourceName: provider.name,
+    project: currentProject(),
+    messages: state.messages,
+    note: state.note,
+    budget: state.settings.budget,
+    includeRecent: state.settings.includeRecent
+  })
+
   async function continueElsewhere () {
     const target = P.byId(state.target)
-    const project = currentProject()
-    const text = C.buildHandoff({
-      sourceName: provider.name,
-      project,
-      messages: state.messages,
-      note: state.note,
-      budget: state.settings.budget,
-      includeRecent: state.settings.includeRecent
-    })
+    const text = handoffText()
     if (!text) return showError('There’s nothing to carry yet. Chat first, or add a note.')
     state.busy = true
     render()
@@ -255,7 +270,7 @@
   }
 
   async function copyInstead () {
-    const text = C.buildHandoff({ sourceName: provider.name, project: currentProject(), messages: state.messages, note: state.note, budget: state.settings.budget, includeRecent: state.settings.includeRecent })
+    const text = handoffText()
     if (!text) return showError('There’s nothing to copy yet. Chat first, or add a note.')
     await ensureProject()
     toast((await copyText(text)) ? 'Copied. Paste it into any AI chat.' : 'Your browser blocked the clipboard. Try Continue instead.')
@@ -390,13 +405,13 @@
       body.append(h('div', { class: 'card' },
         h('dl', {}, row('Goal', summary.goal), row('Where we are', summary.status), row('Next step', summary.next)),
         h('div', { class: 'card-foot' },
-          h('span', { class: 'muted', text: `Saved ${C.timeAgo(project.updatedAt)}${details ? ` · ${details} more details` : ''}` }),
+          h('span', { class: 'muted', text: `Saved ${C.timeAgo(C.summarySavedAt(project))}${details ? ` · ${details} more details` : ''}` }),
           h('span', {},
             h('button', { class: 'link', text: 'Edit', onclick: editSummary }),
             h('button', { class: 'link', text: 'Refresh', onclick: askForSummary })))
       ))
       body.append(h('label', { class: 'check' },
-        h('input', { type: 'checkbox', checked: state.settings.includeRecent, onchange: async (e) => { state.settings = await S.saveSettings({ includeRecent: e.target.checked }) } }),
+        h('input', { type: 'checkbox', checked: state.settings.includeRecent, onchange: async (e) => { state.settings = await S.saveSettings({ includeRecent: e.target.checked }); updatePreview() } }),
         h('span', { text: `Include the latest messages (${Math.min(count, 6)})` })))
     } else {
       body.append(h('div', { class: 'card empty' },
@@ -406,9 +421,9 @@
       ))
     }
 
-    const note = h('textarea', { rows: 2, placeholder: 'Add a note for the next AI (optional)', 'aria-label': 'Note for the next AI', oninput: (e) => { state.note = e.target.value } })
+    const note = h('textarea', { rows: 2, placeholder: 'Add a note for the next AI (optional)', 'aria-label': 'Note for the next AI', oninput: (e) => { state.note = e.target.value; updatePreview() } })
     note.value = state.note
-    body.append(note)
+    body.append(note, preview())
     if (state.error) body.append(errorBox())
 
     const targetSelect = h('select', { 'aria-label': 'Choose the next AI', onchange: (e) => { state.target = e.target.value; render() } },
@@ -422,6 +437,30 @@
     body.append(h('p', { class: 'fine', text: 'Reads this chat only when you open this panel. Common secrets are removed. Nothing is sent anywhere until you press Send.' }))
     return body
   }
+
+  // Shows the exact text before anything is carried, so it can be checked first.
+  function preview () {
+    const box = h('details', { class: 'preview', open: state.previewOpen, ontoggle: (e) => { state.previewOpen = e.target.open; updatePreview() } },
+      h('summary', { text: 'Preview what will be carried' }),
+      h('p', { class: 'hint' }),
+      h('pre', { tabindex: '0', 'aria-label': 'Text for the next AI' }))
+    fillPreview(box)
+    return box
+  }
+
+  function fillPreview (box) {
+    if (!box || !state.previewOpen) return
+    const text = handoffText()
+    const removed = C.countRedactions(text)
+    box.querySelector('.hint').textContent = !text
+      ? 'Nothing yet. Chat first, or add a note.'
+      : `${text.length.toLocaleString()} characters${removed ? ` · ${removed} ${removed === 1 ? 'secret' : 'secrets'} removed` : ' · no secrets found'}`
+    const pre = box.querySelector('pre')
+    pre.hidden = !text
+    pre.textContent = text
+  }
+
+  const updatePreview = () => fillPreview(panel.querySelector('.preview'))
 
   function waitingView () {
     const pasted = h('textarea', { rows: 4, placeholder: 'Paste the AI’s reply here', 'aria-label': 'Pasted reply' })
@@ -473,14 +512,16 @@
 
   // If another tab sent a project here, place it in the message box.
   async function receiveHandoff () {
-    const pending = await S.takePending(provider.id)
+    const pending = await S.getPending(provider.id)
     if (!pending) return
     const composer = await waitForComposer()
     if (composer && !composerText(composer) && (await fillComposer(composer, pending.text))) {
+      await S.clearPending()
+      state.received = pending
       toast(`Inserted from ${pending.source}. Review it, then press Send.`)
       return
     }
-    toast(`Your project from ${pending.source} is ready.`, { label: 'Copy it', run: () => copyText(pending.text).then((ok) => toast(ok ? 'Copied. Paste it into the message box.' : 'Your browser blocked the clipboard.')) })
+    toast(`Your project from ${pending.source} is ready.`, { label: 'Copy it', run: () => copyText(pending.text).then(async (ok) => { if (ok) await S.clearPending(); toast(ok ? 'Copied. Paste it into the message box.' : 'Your browser blocked the clipboard.') }) })
   }
 
   refresh().then(receiveHandoff)
@@ -498,7 +539,7 @@
 .launcher { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.18); margin-left: auto; }
 .launcher:hover { filter: brightness(1.08); }
 .launcher:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.panel { position: absolute; right: 0; bottom: 56px; width: 340px; max-height: min(620px, calc(100vh - 160px)); overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.18); }
+.panel { position: absolute; right: 0; bottom: 56px; width: 340px; max-height: min(620px, calc(100vh - 180px)); overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.18); }
 header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); }
 header h2 { margin: 0; font-size: 14px; font-weight: 600; flex: 1; }
 .mark { width: 26px; height: 26px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; }
@@ -534,6 +575,7 @@ button.link:hover { text-decoration: underline; }
 details { display: flex; flex-direction: column; gap: 8px; }
 details > * + * { margin-top: 8px; }
 summary { cursor: pointer; font-size: 13px; color: var(--accent); }
+.preview pre { margin: 0; max-height: 180px; overflow: auto; padding: 10px; border-radius: 8px; background: var(--soft); font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .waiting { display: flex; gap: 10px; align-items: flex-start; }
 .waiting p { margin: 0; }
 .spinner { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin 0.9s linear infinite; margin-top: 2px; }

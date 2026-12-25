@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Solvane",
   "short_name": "Solvane",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Hit a limit? Carry your project from Claude, ChatGPT, Gemini or Perplexity to another AI in two clicks.",
   "minimum_chrome_version": "116",
   "permissions": ["storage"],

@@ -27,6 +27,7 @@
   }
 
   async function load () {
+    await S.getPending() // removes a handoff that was never picked up
     const data = await S.load()
     state.projects = data.projects
     state.settings = data.settings
